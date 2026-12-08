@@ -94,3 +94,81 @@ def to_prompt_completion(df):
     df["prompt"] = df["instruction"]
     df["completion"] = df["response"]
     return df
+
+
+def split_dataset(df, seed=SEED):
+    """Découpe en train / validation / test (80 % / 10 % / 10 %).
+
+    Deux précautions :
+
+    1. Le split se fait par *instruction*, pas par ligne. Une même instruction
+       peut avoir plusieurs réponses (989 cas dans ce dataset, jusqu'à 8
+       variantes). Si on découpe les lignes au hasard, la même question peut
+       atterrir dans le train ET dans le test, et le modèle aurait déjà vu la
+       réponse : les scores ROUGE-L seraient artificiellement bons. On découpe
+       donc la liste des instructions uniques, puis on rattache toutes les
+       lignes d'une instruction au même ensemble.
+
+    2. Le split est stratifié sur `category`. Chaque instruction n'a qu'une
+       seule catégorie, donc la stratification reste valable après
+       regroupement. Sans elle, une catégorie peu fréquente (CANCEL, 950
+       lignes) pourrait être sous-représentée dans le test.
+    """
+    from sklearn.model_selection import train_test_split
+
+    # Une ligne par instruction unique, avec sa catégorie.
+    groups = df.groupby("instruction", as_index=False)["category"].first()
+
+    train_groups, temp_groups = train_test_split(
+        groups,
+        test_size=0.2,
+        random_state=seed,
+        stratify=groups["category"],
+    )
+    val_groups, test_groups = train_test_split(
+        temp_groups,
+        test_size=0.5,
+        random_state=seed,
+        stratify=temp_groups["category"],
+    )
+
+    def keep(group_frame):
+        instructions = set(group_frame["instruction"])
+        return df[df["instruction"].isin(instructions)].reset_index(drop=True)
+
+    return keep(train_groups), keep(val_groups), keep(test_groups)
+
+
+def check_no_leakage(train_df, val_df, test_df):
+    """Vérifie qu'aucune instruction ne se retrouve dans deux ensembles.
+
+    À appeler juste après `split_dataset`. Si cette fonction renvoie des
+    ensembles vides, le split est propre.
+    """
+    train_set = set(train_df["instruction"])
+    val_set = set(val_df["instruction"])
+    test_set = set(test_df["instruction"])
+
+    return {
+        "train_et_validation": sorted(train_set & val_set),
+        "train_et_test": sorted(train_set & test_set),
+        "validation_et_test": sorted(val_set & test_set),
+    }
+
+
+def print_split_summary(train_df, val_df, test_df):
+    """Affiche la taille des trois ensembles et leur répartition par catégorie."""
+    total = len(train_df) + len(val_df) + len(test_df)
+    for name, part in [("train", train_df), ("validation", val_df), ("test", test_df)]:
+        pct = 100 * len(part) / total
+        print(f"{name:<11} {len(part):>6} exemples  ({pct:5.1f} %)")
+
+    print("\nRépartition des catégories :")
+    summary = pd.DataFrame(
+        {
+            "train": train_df["category"].value_counts(normalize=True),
+            "validation": val_df["category"].value_counts(normalize=True),
+            "test": test_df["category"].value_counts(normalize=True),
+        }
+    ).round(3)
+    print(summary.to_string())
