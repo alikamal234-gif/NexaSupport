@@ -8,14 +8,16 @@ scikit-learn>=1.3
 
 # --- Modèle et tokenisation ---
 torch>=2.3
-transformers>=4.45
+transformers>=4.46
 datasets>=2.20
 accelerate>=0.33
 
 # --- Fine-tuning QLoRA ---
+# trl >= 0.20 pour les arguments max_length / eval_strategy / completion_only_loss.
+# Voir la note de compatibilité dans notebooks/02_finetuning_qlora.ipynb (5.6).
 bitsandbytes>=0.43
 peft>=0.12
-trl>=0.11
+trl>=0.20
 
 # --- Évaluation ---
 rouge-score>=0.1.2
