@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.egg-info/
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Artefacts d'entraînement (volumineux, à stocker sur le disque Vast.ai)
+outputs/
+checkpoints/
+lora_adapter/
+merged_model/
+wandb/
+runs/
+
+# Données exportées
+data/
+*.csv
+!evaluation/*.csv
+
+# Secrets
+.env
+*.token
+
+# Système
+.DS_Store
+Thumbs.db

@@ -1,0 +1,37 @@
+# Dépendances du projet CustomerSupport AI
+# Installation : pip install -r requirements.txt
+
+# --- Données et calcul ---
+pandas>=2.0
+numpy>=1.26
+scikit-learn>=1.3
+
+# --- Modèle et tokenisation ---
+torch>=2.3
+transformers>=4.45
+datasets>=2.20
+accelerate>=0.33
+
+# --- Fine-tuning QLoRA ---
+bitsandbytes>=0.43
+peft>=0.12
+trl>=0.11
+
+# --- Évaluation ---
+rouge-score>=0.1.2
+
+# --- Application et déploiement ---
+gradio>=4.40
+requests>=2.32
+
+# --- Notebooks ---
+jupyter>=1.0
+ipykernel>=6.29
+matplotlib>=3.8
+seaborn>=0.13
+
+# --- Non installé par ce fichier ---
+# vLLM s'installe dans un environnement séparé sur Vast.ai (voir deploy/) :
+#   pip install vllm
+# Il entre en conflit avec certaines versions de torch, d'où l'environnement
+# dédié.
