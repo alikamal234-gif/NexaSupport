@@ -55,16 +55,15 @@ def load_model(model_name_or_path=DEFAULT_MODEL, adapter_path=None):
     return model, tokenizer
 
 
-def generate_reply(model, tokenizer, instruction, generation_config=None):
-    """Génère une réponse à une demande client.
+def generate_chat(model, tokenizer, messages, generation_config=None):
+    """Génère la réponse suivante à partir d'une conversation complète.
 
-    On applique le chat template du modèle sur la conversation
-    (system + user), on génère, puis on coupe le prompt pour ne garder que la
-    partie générée.
+    `messages` est une liste de dicts {"role": ..., "content": ...} qui contient
+    déjà le system prompt et l'historique. On applique le chat template, on
+    génère, puis on coupe le prompt pour ne garder que la partie générée.
     """
     config = generation_config or GENERATION_CONFIG
 
-    messages = build_messages(instruction)
     inputs = tokenizer.apply_chat_template(
         messages,
         add_generation_prompt=True,
@@ -81,3 +80,17 @@ def generate_reply(model, tokenizer, instruction, generation_config=None):
     # output_ids contient le prompt suivi de la réponse : on retire le prompt.
     generated_ids = output_ids[0][inputs.shape[-1]:]
     return tokenizer.decode(generated_ids, skip_special_tokens=True).strip()
+
+
+def generate_reply(model, tokenizer, instruction, generation_config=None):
+    """Génère une réponse à une demande client isolée (sans historique).
+
+    Utilisé dans les notebooks d'évaluation, où chaque question est posée
+    indépendamment pour rester comparable d'un modèle à l'autre.
+    """
+    return generate_chat(
+        model,
+        tokenizer,
+        build_messages(instruction),
+        generation_config,
+    )
