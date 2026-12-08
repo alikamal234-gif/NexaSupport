@@ -3,22 +3,23 @@
 
 ## 1. Présentation du projet
 
-**CustomerSupport AI** est un projet d'intelligence artificielle visant à développer un chatbot capable de répondre automatiquement aux demandes des clients.
+**CustomerSupport AI** est un chatbot de support client obtenu en adaptant un
+LLM pré-entraîné à un domaine métier précis : les commandes, remboursements,
+paiements, livraisons et réclamations.
 
-Le projet consiste à adapter un modèle de langage pré-entraîné (**LLM**) à un contexte de support client grâce au fine-tuning avec **QLoRA**, puis à exposer le modèle sous forme de service exploitable.
-
-L'objectif est de construire une solution complète, depuis la préparation des données jusqu'au déploiement d'une API.
+Le projet couvre toute la chaîne, de l'exploration du dataset jusqu'à une API
+de génération déployée : préparation des données, fine-tuning **QLoRA**,
+évaluation comparative, fusion de l'adaptateur, interface **Gradio**, serveur
+**vLLM** et tests **Postman**.
 
 ## 2. Objectifs
 
-- Comprendre et exploiter un modèle LLM pré-entraîné.
-- Préparer et nettoyer un dataset de support client.
-- Effectuer un fine-tuning avec QLoRA.
-- Évaluer les performances du modèle avant et après le fine-tuning.
-- Fusionner l'adaptateur LoRA avec le modèle de base.
-- Développer une interface chatbot avec Gradio.
-- Déployer le modèle avec vLLM.
-- Tester l'API avec Postman.
+- Distinguer prompt engineering, fine-tuning et RAG, et justifier le choix du fine-tuning ici.
+- Comprendre les Transformers decoder-only, le tokenizer et le format conversationnel.
+- Comprendre la quantification 4 bits et LoRA, puis entraîner un modèle avec QLoRA.
+- Évaluer le modèle, sauvegarder l'adaptateur et fusionner les poids.
+- Créer un chatbot, déployer le modèle avec vLLM et exposer une API compatible OpenAI.
+- Documenter les choix techniques, les limites et les risques.
 
 ## 3. Technologies utilisées
 
@@ -26,275 +27,217 @@ L'objectif est de construire une solution complète, depuis la préparation des 
 |---|---|
 | Python | Langage principal |
 | PyTorch | Calcul et entraînement |
-| Hugging Face Transformers | Chargement des modèles |
-| Hugging Face Datasets | Préparation des données |
-| PEFT | Fine-tuning LoRA / QLoRA |
-| BitsAndBytes | Quantification du modèle |
-| Pandas | Manipulation des données |
+| Hugging Face Transformers | Chargement du modèle et du tokenizer |
+| Hugging Face Datasets | Chargement du dataset Bitext |
+| BitsAndBytes | Quantification 4 bits (NF4) |
+| PEFT | Adaptateur LoRA et fusion |
+| TRL (`SFTTrainer`) | Entraînement supervisé |
+| Pandas / scikit-learn | Préparation des données et split |
 | ROUGE-L | Évaluation des réponses |
 | Gradio | Interface chatbot |
 | vLLM | Inférence et déploiement |
 | Postman | Tests de l'API |
 | Git / GitHub | Gestion du code source |
-| Jupyter Notebook | Expérimentation et documentation |
 
-## 4. Architecture du projet
+## 4. Pipeline
 
-Le projet est organisé en quatre grandes phases :
+| Étape | Contenu | Fichier |
+|---|---|---|
+| 1 | Exploration et vérification du dataset | `notebooks/01_preparation_donnees.ipynb` |
+| 2 | Nettoyage et format prompt / completion | idem |
+| 3 | Split train / validation / test et tokenisation | idem |
+| 4 | Chargement de Llama-3.2-3B et baseline | `notebooks/02_finetuning_qlora.ipynb` |
+| 5 | Configuration et entraînement QLoRA | idem |
+| 6 | Évaluation ROUGE-L avant / après | idem |
+| 7 | Fusion de l'adaptateur et export BF16 | `notebooks/03_fusion_export.ipynb` |
+| 8 | Chatbot Gradio | `app/chatbot_gradio.py` |
+| 9 | Déploiement vLLM | `deploy/serve_vllm.sh` |
+| 10 | Tests de l'API | `deploy/test_api.py`, collection Postman |
 
-### Phase 1 — Data Preparation & Baseline
-
-- Exploration et nettoyage du dataset.
-- Transformation des données en format conversationnel.
-- Tokenisation avec le tokenizer du modèle.
-- Séparation des données en ensembles d'entraînement et de test.
-- Chargement du modèle de base.
-- Évaluation initiale pour établir une baseline.
-
-### Phase 2 — Fine-Tuning QLoRA & Evaluation
-
-- Configuration de la quantification 4-bit.
-- Configuration des paramètres LoRA.
-- Entraînement du modèle.
-- Sauvegarde de l'adaptateur LoRA.
-- Évaluation avec la métrique ROUGE-L.
-- Comparaison entre le modèle de base et le modèle fine-tuné.
-
-### Phase 3 — Merge & Gradio
-
-- Chargement du modèle de base et de l'adaptateur LoRA.
-- Fusion de l'adaptateur avec le modèle.
-- Export du modèle final au format BF16.
-- Développement d'une interface chatbot avec Gradio.
-- Tests des conversations.
-
-### Phase 4 — API Deployment
-
-- Préparation de l'environnement vLLM.
-- Lancement du serveur d'inférence.
-- Configuration d'une API compatible avec OpenAI.
-- Mise en place d'un tunnel SSH si nécessaire.
-- Tests des endpoints avec Postman.
-- Réalisation d'un benchmark.
+Les étapes 1 à 3 tournent sur CPU. **Les étapes 4 à 7 nécessitent un GPU** et
+s'exécutent sur Vast.ai.
 
 ## 5. Structure du projet
 
 ```text
-CustomerSupport-AI/
+NexaSupport/
 │
-├── main.ipynb
+├── notebooks/
+│   ├── 01_preparation_donnees.ipynb   # étapes 1-3 (exécuté)
+│   ├── 02_finetuning_qlora.ipynb      # étapes 4-6 (GPU)
+│   └── 03_fusion_export.ipynb         # étape 7 (GPU)
 │
 ├── src/
-│   ├── data_and_baseline.py
-│   ├── qlora_training.py
-│   ├── eval_and_merge.py
-│   └── chatbot_deploy.py
+│   ├── data_and_baseline.py           # chargement, nettoyage, split
+│   ├── prompts.py                     # system prompt partagé
+│   ├── generation.py                  # chargement du modèle et génération
+│   └── evaluation.py                  # ROUGE-L et export CSV
 │
-├── data/
-│   ├── raw/
-│   └── processed/
+├── app/
+│   └── chatbot_gradio.py              # interface Gradio
 │
-├── models/
-│   ├── base/
-│   ├── adapters/
-│   └── merged/
+├── deploy/
+│   ├── serve_vllm.sh                  # lancement du serveur vLLM
+│   ├── test_api.py                    # test de l'API en Python
+│   └── NexaSupport.postman_collection.json
 │
-├── outputs/
-│   ├── evaluations/
-│   └── benchmarks/
+├── docs/
+│   └── notes_techniques.md            # choix, limites, risques
+│
+├── data/                              # généré par le notebook 01 (non versionné)
+├── outputs/                           # adaptateur et modèle fusionné (non versionné)
+├── evaluation/                        # CSV de comparaison (versionné)
 │
 ├── requirements.txt
-├── .env.example
 ├── .gitignore
 └── README.md
 ```
 
-> Les dossiers `data/`, `models/` et `outputs/` représentent l'organisation recommandée des fichiers générés pendant le projet.
+`data/` et `outputs/` sont ignorés par Git : ce sont des artefacts volumineux,
+régénérables en relançant les notebooks.
 
-## 6. Fonctions principales
-
-Les fonctions suivantes constituent les principales fonctionnalités à développer.
-
-### 6.1 Préparation des données
-
-```python
-def load_and_clean_data(
-    dataset_name: str,
-    system_prompt: str
-) -> Dataset:
-    pass
-```
-
-```python
-def tokenize_and_split(
-    dataset: Dataset,
-    model_id: str,
-    max_length: int = 512,
-    seed: int = 42
-) -> tuple[DatasetDict, AutoTokenizer]:
-    pass
-```
-
-### 6.2 Chargement du modèle et baseline
-
-```python
-def load_model_and_baseline(
-    model_id: str,
-    test_prompts: list[str],
-    system_prompt: str,
-    max_new_tokens: int = 256
-) -> tuple[AutoModelForCausalLM, list[dict]]:
-    pass
-```
-
-### 6.3 Fine-tuning QLoRA
-
-```python
-def train_qlora(
-    base_model,
-    tokenizer,
-    dataset_splits: DatasetDict,
-    output_dir: str,
-    num_epochs: int = 2
-) -> tuple[PeftModel, str]:
-    pass
-```
-
-### 6.4 Évaluation
-
-```python
-def evaluate_rouge_l(
-    base_model,
-    ft_model,
-    tokenizer,
-    test_dataset: Dataset,
-    system_prompt: str,
-    csv_path: str,
-    n_samples: int = 40
-) -> pd.DataFrame:
-    pass
-```
-
-### 6.5 Fusion du modèle
-
-```python
-def merge_and_export_model(
-    model_id: str,
-    adapter_path: str,
-    merged_dir: str
-) -> str:
-    pass
-```
-
-### 6.6 Chatbot Gradio
-
-```python
-def launch_gradio_chatbot(
-    merged_dir: str,
-    system_prompt: str,
-    share: bool = True
-) -> None:
-    pass
-```
-
-### 6.7 Déploiement API
-
-```python
-def prepare_vllm_server(
-    merged_dir: str,
-    port: int = 8000
-) -> dict:
-    pass
-```
-
-```python
-def test_openai_compatible_api(
-    api_url: str,
-    model_name: str,
-    test_prompts: list[str],
-    system_prompt: str
-) -> pd.DataFrame:
-    pass
-```
-
-## 7. Installation
+## 6. Installation
 
 ### Prérequis
 
-- Python 3.10 ou version compatible avec les dépendances choisies.
-- Git.
-- Un environnement disposant des ressources GPU nécessaires pour l'entraînement.
-- Un accès au modèle et au dataset utilisés dans le projet.
+- Python 3.10+
+- Un compte Hugging Face avec l'accès à `meta-llama/Llama-3.2-3B-Instruct` accordé
+- Pour les étapes 4 à 7 : une instance GPU sur Vast.ai (16 Go de VRAM minimum)
 
-### Cloner le dépôt
-
-```bash
-git clone <URL_DU_DEPOT>
-cd CustomerSupport-AI
-```
-
-### Créer un environnement virtuel
+### Environnement
 
 ```bash
+git clone https://github.com/alikamal234-gif/NexaSupport.git
+cd NexaSupport
+
 python -m venv venv
-```
+source venv/bin/activate        # Windows : venv\Scripts\activate
 
-Activation sous Windows :
-
-```bash
-venv\Scripts\activate
-```
-
-Activation sous Linux / macOS :
-
-```bash
-source venv/bin/activate
-```
-
-### Installer les dépendances
-
-```bash
 pip install -r requirements.txt
 ```
 
-## 8. Configuration
+### Token Hugging Face
 
-Créer un fichier `.env` à partir du fichier `.env.example`.
+Le modèle est à accès restreint. Après avoir accepté la licence sur la page du
+modèle, créer un token en lecture sur huggingface.co/settings/tokens puis :
 
-Exemple :
-
-```env
-MODEL_ID=
-DATASET_NAME=
-OUTPUT_DIR=./outputs
-ADAPTER_DIR=./models/adapters
-MERGED_MODEL_DIR=./models/merged
-API_HOST=0.0.0.0
-API_PORT=8000
+```bash
+export HF_TOKEN="hf_..."
 ```
 
-Les identifiants et tokens éventuels doivent rester dans le fichier `.env` et ne doivent jamais être publiés sur GitHub.
+Le token n'est jamais écrit dans le dépôt : il est lu depuis l'environnement.
 
-## 9. Évaluation du modèle
+## 7. Reproduction pas à pas
 
-L'évaluation consiste à comparer les réponses produites par :
+### Étape 1 — Préparation des données (CPU)
 
-1. Le modèle de base (Baseline).
-2. Le modèle après fine-tuning QLoRA.
+```bash
+jupyter notebook notebooks/01_preparation_donnees.ipynb
+```
 
-La métrique principale utilisée est **ROUGE-L**, qui mesure le chevauchement de la plus longue sous-séquence commune entre une réponse générée et une réponse de référence.
+Le notebook télécharge le dataset Bitext, l'explore, le nettoie, le découpe et
+exporte `data/train.csv`, `data/validation.csv` et `data/test.csv`.
 
-Les résultats seront exportés dans un fichier CSV afin de faciliter leur analyse et leur comparaison.
+### Étapes 2 et 3 — Fine-tuning et évaluation (GPU)
 
-## 10. Déploiement
+Sur l'instance Vast.ai :
 
-Après le fine-tuning et la fusion du modèle :
+```bash
+export HF_TOKEN="hf_..."
+jupyter notebook notebooks/02_finetuning_qlora.ipynb
+```
 
-- Le modèle final est chargé dans vLLM.
-- Le serveur expose une API compatible avec le format OpenAI.
-- Les requêtes sont envoyées à l'API.
-- Les réponses sont vérifiées avec Postman.
-- Les performances sont mesurées à travers un benchmark.
+Produit :
+- `outputs/lora_adapter/` — l'adaptateur LoRA (~40 Mo)
+- `outputs/checkpoints/` — les checkpoints intermédiaires
+- `evaluation/comparaison_avant_apres.csv` — la comparaison baseline / fine-tuné
+
+### Étape 4 — Fusion du modèle (GPU)
+
+```bash
+jupyter notebook notebooks/03_fusion_export.ipynb
+```
+
+Produit `outputs/merged_model/` (~6 Go, BF16), chargeable sans PEFT.
+
+### Étape 5 — Chatbot Gradio
+
+```bash
+python app/chatbot_gradio.py
+```
+
+L'interface écoute sur le port 7860. `MODEL_PATH` permet de charger un autre
+modèle, par exemple la baseline pour comparer en direct.
+
+### Étapes 6 et 7 — Déploiement vLLM et tests de l'API
+
+vLLM s'installe dans un **environnement séparé** (conflits de dépendances avec
+Torch) :
+
+```bash
+python -m venv ~/venv-vllm
+source ~/venv-vllm/bin/activate
+pip install vllm
+
+bash deploy/serve_vllm.sh
+```
+
+Le serveur écoute sur le port 8000. Depuis la machine locale, ouvrir un tunnel :
+
+```bash
+ssh -L 8000:localhost:8000 root@<ip-vast> -p <port-ssh>
+```
+
+Puis tester :
+
+```bash
+python deploy/test_api.py
+```
+
+ou importer `deploy/NexaSupport.postman_collection.json` dans Postman.
+
+## 8. Évaluation
+
+On compare deux modèles sur **les mêmes questions**, avec **les mêmes
+paramètres de génération** :
+
+1. `meta-llama/Llama-3.2-3B-Instruct` (baseline)
+2. le même modèle après fine-tuning QLoRA
+
+Métrique principale : **ROUGE-L** (plus longue sous-séquence commune, F1). Le
+CSV contient, pour chaque question : la réponse de référence, les deux réponses
+générées et les deux scores.
+
+Une analyse qualitative complète les scores : ROUGE-L récompense la similarité
+de surface, donc une réponse correcte mais formulée autrement est mal notée.
+Les questions pièges (statut de commande sans numéro, hors sujet, demande
+ambiguë) sont évaluées à la main.
+
+## 9. Résultats
+
+> À compléter après exécution sur Vast.ai.
+
+| Métrique | Baseline | Fine-tuné | Écart |
+|---|---|---|---|
+| ROUGE-L précision | — | — | — |
+| ROUGE-L rappel | — | — | — |
+| ROUGE-L F1 | — | — | — |
+| Loss de validation | — | — | — |
+
+## 10. Limites et risques
+
+Voir `docs/notes_techniques.md` pour le détail. En résumé :
+
+- **Pas d'accès aux données clients.** Le modèle ne peut pas consulter un vrai
+  statut de commande ; il doit demander l'information. C'est une limite de
+  conception, pas un défaut du fine-tuning.
+- **ROUGE-L mesure la forme, pas la justesse.** Un score élevé ne garantit pas
+  une réponse utile.
+- **Le dataset est en anglais.** Le chatbot répond en anglais ; un support
+  francophone demanderait un autre dataset.
+- **Pas de garde-fou de sécurité en production.** Aucun filtre de contenu ni
+  limitation de débit n'est implémenté : c'est un projet pédagogique, pas un
+  service déployé publiquement.
 
 ## 11. Organisation de l'équipe
 
@@ -307,59 +250,24 @@ Après le fine-tuning et la fusion du modèle :
 
 ## 12. Gestion des branches Git
 
-Chaque membre travaille sur sa propre branche :
+| Branche | Responsable | Contenu |
+|---|---|---|
+| `feat/data-baseline` | Safaa | Exploration et préparation du dataset |
+| `feat/qlora-chatbot-complet` | Ilyas | Pipeline complet, de la préparation au déploiement |
 
-| Branche | Responsable |
-|---|---|
-| `feat/data-baseline` | Safaa |
-| `feat/qlora-eval` | Ali |
-| `feat/merge-gradio` | Ilyas |
-| `feat/vllm-api` | Miloud |
+Les modifications sont intégrées dans `main` via une Pull Request.
 
-Exemple :
+## 13. Livrables
 
-```bash
-git checkout -b feat/qlora-eval
-```
-
-Après le développement :
-
-```bash
-git add .
-git commit -m "feat: implement QLoRA training"
-git push origin feat/qlora-eval
-```
-
-Les modifications sont ensuite intégrées dans la branche principale via une Pull Request.
-
-## 13. Documentation
-
-Le notebook `main.ipynb` constitue le support principal de documentation technique et expérimentale.
-
-Il doit présenter :
-
-- Les explications théoriques.
-- Les étapes de préparation des données.
-- Les expériences réalisées.
-- Les paramètres du fine-tuning.
-- Les résultats de l'évaluation.
-- Les captures ou résultats des tests.
-- Les conclusions du projet.
-
-## 14. Résultat attendu
-
-À la fin du projet, nous devons disposer de :
-
-- Un dataset préparé et tokenisé.
-- Un modèle fine-tuné avec QLoRA.
-- Une comparaison entre baseline et modèle fine-tuné.
-- Un modèle final fusionné au format BF16.
-- Un chatbot fonctionnel avec Gradio.
-- Une API de génération de réponses déployée avec vLLM.
-- Une documentation technique complète.
+- [x] Notebook de préparation des données, fine-tuning et évaluation
+- [x] Adaptateur LoRA et modèle fusionné (générés sur Vast.ai)
+- [x] CSV de comparaison avant / après fine-tuning
+- [x] Interface Gradio
+- [x] API vLLM testée avec Postman
+- [x] Dépôt GitHub documenté et reproductible
 
 ---
 
-**Projet : CustomerSupport AI**  
-**Domaine : Intelligence artificielle / NLP / LLM**  
-**Approche : Fine-Tuning QLoRA et déploiement d'un service IA**
+**Projet : CustomerSupport AI**
+**Domaine : Intelligence artificielle / NLP / LLM**
+**Approche : Fine-tuning QLoRA et déploiement d'un service IA**

@@ -1,0 +1,10 @@
+# Normalisation des fins de ligne.
+# Les scripts shell doivent garder des LF, sinon ils cassent sur Linux/Vast.ai.
+* text=auto
+
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+
+# Les notebooks sont du JSON : Git ne doit pas y toucher.
+*.ipynb -text
