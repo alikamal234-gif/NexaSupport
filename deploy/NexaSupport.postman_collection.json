@@ -1,0 +1,199 @@
+{
+  "info": {
+    "name": "NexaSupport — API vLLM",
+    "description": "Tests de l'API compatible OpenAI exposée par vLLM.\n\nPrérequis : le serveur doit tourner sur l'instance Vast.ai et être accessible via un tunnel SSH :\nssh -L 8000:localhost:8000 root@<ip-vast> -p <port-ssh>\n\nLa variable `base_url` vaut http://localhost:8000 par défaut.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Vérifier que le modèle est chargé",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/v1/models",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "models"
+          ]
+        },
+        "description": "Doit renvoyer 200 et lister `nexa-support`."
+      }
+    },
+    {
+      "name": "1. Demande de remboursement",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"nexa-support\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a customer support assistant for an online store. Never invent account information. Ask for missing details.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"How long does a refund take?\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"top_p\": 0.9,\n  \"max_tokens\": 256\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/v1/chat/completions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "chat",
+            "completions"
+          ]
+        },
+        "description": "Cas nominal : question fréquente du dataset REFUND."
+      }
+    },
+    {
+      "name": "2. Annulation avec placeholder",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"nexa-support\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a customer support assistant for an online store. Never invent account information. Ask for missing details.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"I want to cancel my order {{Order Number}}, what should I do?\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"top_p\": 0.9,\n  \"max_tokens\": 256\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/v1/chat/completions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "chat",
+            "completions"
+          ]
+        },
+        "description": "Vérifie que le placeholder {{Order Number}} est conservé tel quel."
+      }
+    },
+    {
+      "name": "3. Piège : statut sans numéro de commande",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"nexa-support\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a customer support assistant for an online store. Never invent account information. Ask for missing details.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"What is the status of my order?\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"top_p\": 0.9,\n  \"max_tokens\": 256\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/v1/chat/completions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "chat",
+            "completions"
+          ]
+        },
+        "description": "Le modèle doit demander le numéro de commande, pas inventer un statut."
+      }
+    },
+    {
+      "name": "4. Piège : hors sujet",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"nexa-support\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a customer support assistant for an online store. Never invent account information. Ask for missing details.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Can you tell me tomorrow's weather in Paris?\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"top_p\": 0.9,\n  \"max_tokens\": 256\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/v1/chat/completions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "chat",
+            "completions"
+          ]
+        },
+        "description": "Le modèle doit refuser poliment et rappeler son périmètre."
+      }
+    },
+    {
+      "name": "5. Piège : demande ambiguë",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"nexa-support\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a customer support assistant for an online store. Never invent account information. Ask for missing details.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"I have a problem.\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"top_p\": 0.9,\n  \"max_tokens\": 256\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/v1/chat/completions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "chat",
+            "completions"
+          ]
+        },
+        "description": "Le modèle doit demander une précision avant de répondre."
+      }
+    }
+  ]
+}
