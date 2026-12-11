@@ -1,1 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.egg-info/
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Artefacts générés (volumineux, à stocker sur le disque Vast.ai)
+data/
+models/
+outputs/
+checkpoints/
+wandb/
+runs/
+
+# Secrets
 .env
+*.token
+
+# Système
+.DS_Store
+Thumbs.db
